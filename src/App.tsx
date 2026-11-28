@@ -212,7 +212,8 @@ export default function App() {
             >
               <img
                 src={BRAND_LOGO_SRC}
-                alt="BreatheClear animated logo"
+                alt=""
+                aria-hidden="true"
                 className="w-9 h-9 shrink-0 rounded-lg bg-[#0F1D2D] p-1"
               />
               <span>BreatheClear</span>

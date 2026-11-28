@@ -5,9 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from datetime import datetime, timezone
+from collections.abc import AsyncGenerator
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import AsyncGenerator
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,12 +15,42 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import Settings, get_settings, log_event
-from app.models.schemas import AssessmentRequest, ChatRequest, CompareRequest, GeoLocation, PlanRequest, UserProfile
+from app.models.schemas import (
+    AssessmentRequest,
+    ChatRequest,
+    CompareRequest,
+    GeoLocation,
+    PlanRequest,
+    UserProfile,
+)
 from app.services.decision_engine import run_decision_engine
 from app.services.llm import LlmAssistantService
 from app.services.providers import PRESET_CITIES, AirQualityProviderService
 
 _rate_buckets: dict[str, tuple[int, float]] = {}
+_RATE_WINDOW_SECONDS = 60.0
+_MAX_RATE_BUCKETS = 10_000
+_last_sweep = 0.0
+
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';"
+)
+# Swagger UI loads its assets from a CDN, so interactive docs get no CSP (they hold no user data).
+_CSP_EXEMPT_PATHS = ("/api/docs", "/api/openapi.json")
+
+
+def _sweep_rate_buckets(now: float) -> None:
+    """Drop expired buckets so the in-memory limiter can never grow without bound."""
+    global _last_sweep
+    if now - _last_sweep < _RATE_WINDOW_SECONDS and len(_rate_buckets) < _MAX_RATE_BUCKETS:
+        return
+    _last_sweep = now
+    for key in [k for k, (_, reset_at) in _rate_buckets.items() if now > reset_at]:
+        del _rate_buckets[key]
+    if len(_rate_buckets) >= _MAX_RATE_BUCKETS:
+        _rate_buckets.clear()
 
 
 def create_app(
@@ -47,22 +77,30 @@ def create_app(
         if request.url.path.startswith("/api/"):
             client_key = request.client.host if request.client else "local"
             now = time.monotonic()
-            count, reset_at = _rate_buckets.get(client_key, (0, now + 60.0))
+            _sweep_rate_buckets(now)
+            count, reset_at = _rate_buckets.get(client_key, (0, now + _RATE_WINDOW_SECONDS))
             if now > reset_at:
-                count, reset_at = 0, now + 60.0
+                count, reset_at = 0, now + _RATE_WINDOW_SECONDS
             count += 1
             _rate_buckets[client_key] = (count, reset_at)
             if count > cfg.rate_limit_per_min:
-                return JSONResponse(status_code=429, content={"error": "Rate limit exceeded. Try again in a minute."})
+                retry_after = str(max(1, int(reset_at - now) + 1))
+                return JSONResponse(
+                    status_code=429,
+                    content={"error": "Rate limit exceeded. Try again in a minute."},
+                    headers={"Retry-After": retry_after},
+                )
 
         response = await call_next(request)
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=(self)"
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-            "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self';"
-        )
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+        if request.url.path.startswith("/api/") and not request.url.path.startswith(_CSP_EXEMPT_PATHS):
+            response.headers["Cache-Control"] = "no-store"
+        if not request.url.path.startswith(_CSP_EXEMPT_PATHS):
+            response.headers["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
         return response
 
     def get_providers() -> AirQualityProviderService:
@@ -77,7 +115,7 @@ def create_app(
             "status": "ok",
             "service": "breatheclear-air-quality-assistant",
             "llmMode": "gemini" if cfg.llm_api_key and cfg.llm_provider != "demo" else "demo",
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
         }
 
     @app.get("/version")
@@ -148,8 +186,10 @@ def create_app(
                     chunk = " ".join(words[i : i + 6]) + (" " if i + 6 < len(words) else "")
                     yield f"data: {json.dumps({'type': 'chunk', 'text': chunk})}\n\n"
                 yield f"data: {json.dumps({'type': 'done', 'mode': mode, 'model': 'gemini-2.5-flash' if mode == 'gemini' else 'deterministic-engine'})}\n\n"
-            except Exception as exc:  # noqa: BLE001
-                yield f"data: {json.dumps({'type': 'error', 'error': str(exc)})}\n\n"
+            except Exception:  # noqa: BLE001 - never leak internal error details to clients
+                log_event("chat_stream_error")
+                message = "The assistant is temporarily unavailable. Please try again."
+                yield f"data: {json.dumps({'type': 'error', 'error': message})}\n\n"
 
         return StreamingResponse(event_stream(), media_type="text/event-stream")
 

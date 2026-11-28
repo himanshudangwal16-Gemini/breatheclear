@@ -1,0 +1,10 @@
+app/
+tests/
+docs/
+scripts/
+requirements.txt
+pyproject.toml
+Dockerfile
+render.yaml
+Makefile
+.python-version

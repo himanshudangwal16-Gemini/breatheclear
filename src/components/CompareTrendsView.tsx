@@ -3,7 +3,7 @@ import { Plus, RefreshCw, X } from 'lucide-react';
 import type { AirQualitySnapshot, AqiScale, GeoLocation } from '../types/airQuality';
 import { getSeverityStyles, SeverityIcon } from '../lib/aqiVisuals';
 import { LocationPickerModal } from './LocationPickerModal';
-import { AirQuality3DVisualizer } from './AirQuality3DVisualizer';
+import { LazyAirQuality3D } from './LazyAirQuality3D';
 
 interface CompareTrendsViewProps {
   primaryLocation: GeoLocation;
@@ -144,7 +144,7 @@ export const CompareTrendsView: React.FC<CompareTrendsViewProps> = ({
 
       {/* Multi-City 3D Comparison Arena */}
       {series3D.length > 0 && (
-        <AirQuality3DVisualizer
+        <LazyAirQuality3D
           series={series3D}
           scale={scale}
           darkMode={darkMode}

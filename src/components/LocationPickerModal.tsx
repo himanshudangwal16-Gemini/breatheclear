@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Compass, LocateFixed, MapPin, Search, X } from 'lucide-react';
+import { useDialogA11y } from '../lib/useDialogA11y';
 import type { GeoLocation } from '../types/airQuality';
 
 interface LocationPickerModalProps {
@@ -54,6 +55,8 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
     return () => clearTimeout(timer);
   }, [query, open]);
 
+  const dialogRef = useDialogA11y<HTMLDivElement>(open, onClose);
+
   if (!open) return null;
 
   const handleBrowserGeolocation = () => {
@@ -105,6 +108,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="location-modal-title"
+      ref={dialogRef}
     >
       <div className="w-full max-w-lg rounded-xl border border-[#D8E6F3] dark:border-[#1E354D] bg-white dark:bg-[#0F1D2D] shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#D8E6F3] dark:border-[#1E354D]">
@@ -131,6 +135,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
                 <Search className="w-4 h-4 text-[#6E8BA8] dark:text-[#7DA0C2] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   id="city-search-input"
+                  data-autofocus
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}

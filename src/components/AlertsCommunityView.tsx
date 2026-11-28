@@ -174,7 +174,8 @@ export const AlertsCommunityView: React.FC<AlertsCommunityViewProps> = ({
             <div className="flex items-center gap-2 text-[#2F5578] dark:text-[#6EB2EC] text-xs font-semibold">
               <img
                 src={BRAND_LOGO_SRC}
-                alt="BreatheClear mark"
+                alt=""
+                aria-hidden="true"
                 className="w-5 h-5 object-contain shrink-0"
               />
               <AudienceIcon className="w-4 h-4" aria-hidden="true" />

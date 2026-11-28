@@ -1,5 +1,6 @@
 import React from 'react';
 import { Trash2, X } from 'lucide-react';
+import { useDialogA11y } from '../lib/useDialogA11y';
 import type {
   BudgetLevel,
   CommuteMode,
@@ -26,6 +27,8 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
   onChange,
   onDeleteAllData,
 }) => {
+  const dialogRef = useDialogA11y<HTMLDivElement>(open, onClose);
+
   if (!open) return null;
 
   const toggleHousehold = (key: keyof UserProfile['household']) => {
@@ -44,6 +47,7 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="profile-drawer-title"
+      ref={dialogRef}
     >
       <div className="w-full max-w-md bg-white dark:bg-[#0F1D2D] h-full flex flex-col border-l border-[#D8E6F3] dark:border-[#1E354D] shadow-2xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#D8E6F3] dark:border-[#1E354D]">

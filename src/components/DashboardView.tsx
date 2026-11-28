@@ -21,7 +21,7 @@ import {
   SeverityIcon,
 } from '../lib/aqiVisuals';
 import { ForecastChart } from './ForecastChart';
-import { AirQuality3DVisualizer } from './AirQuality3DVisualizer';
+import { LazyAirQuality3D } from './LazyAirQuality3D';
 
 interface DashboardViewProps {
   snapshot: AirQualitySnapshot;
@@ -273,7 +273,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </div>
 
       {/* Interactive 3D Air Quality Variation Skyline */}
-      <AirQuality3DVisualizer
+      <LazyAirQuality3D
         series={series3D}
         scale={scale}
         darkMode={darkMode}

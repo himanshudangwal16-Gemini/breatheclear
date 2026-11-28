@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Sparkles, Sun, Sunrise, Sunset } from 'lucide-react';
 import type {
   AirQualitySnapshot,
@@ -27,35 +27,37 @@ export const DailyPlanView: React.FC<DailyPlanViewProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchAiPlan = async (lang: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/plan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          location: snapshot.location,
-          profile,
-          language: lang,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Could not generate daily plan.');
+  const fetchAiPlan = useCallback(
+    async (lang: string) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch('/api/plan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            location: snapshot.location,
+            profile,
+            language: lang,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Could not generate daily plan.');
+        }
+        setAiPlan(data as DailyPlanAiResponse);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to reach daily plan generator.');
+      } finally {
+        setLoading(false);
       }
-      setAiPlan(data as DailyPlanAiResponse);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reach daily plan generator.');
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [snapshot.location, profile],
+  );
 
   useEffect(() => {
     fetchAiPlan(profile.language);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [snapshot.location.latitude, snapshot.location.longitude, profile.language, decision.riskTier]);
+  }, [fetchAiPlan, profile.language, decision.riskTier]);
 
   const periodIcon = (period: 'morning' | 'afternoon' | 'evening') => {
     if (period === 'morning') return <Sunrise className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />;

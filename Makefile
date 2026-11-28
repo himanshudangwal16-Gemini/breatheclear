@@ -5,6 +5,7 @@ dev:
 
 test:
 	pytest --cov=app --cov-report=term-missing -v
+	npm test
 
 lint:
 	ruff check app tests scripts

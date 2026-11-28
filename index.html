@@ -3,6 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F4F8FC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#09131E" media="(prefers-color-scheme: dark)" />
     <title>BreatheClear — Urban Air Quality Assistant</title>
     <link rel="icon" type="image/svg+xml" href="/assets/aistudio/breatheclear-animated-mark_a2ba7eed.svg" />
     <meta
@@ -25,6 +28,11 @@
   </head>
   <body class="bg-[#F4F8FC] text-[#122233] dark:bg-[#09131E] dark:text-[#EAF3FC] antialiased selection:bg-[#4C9BE0]/25">
     <div id="root"></div>
+    <noscript>
+      <p style="padding:1rem;font-family:system-ui,sans-serif">
+        BreatheClear needs JavaScript to show live air-quality data. Please enable JavaScript and reload this page.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

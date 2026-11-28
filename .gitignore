@@ -6,3 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+package-lock.json
+.venv/

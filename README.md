@@ -84,7 +84,7 @@ npm run dev
 
 ### Tests, Linting & Smoke Check
 ```bash
-make test     # pytest with coverage across AQI scales, decision engine, impact, providers, and API
+make test     # pytest (79 tests, ~99% coverage) + Node API/security tests (17 tests)
 make lint     # ruff (Python) + tsc --noEmit (TypeScript)
 make smoke    # verifies /health, /version, and /api/air-quality against running server
 ```
@@ -97,9 +97,9 @@ make smoke    # verifies /health, /version, and /api/air-quality against running
 
 ## 6. Security, Accessibility & Efficiency
 
-- **Security:** Environment-only secrets (`.env.example`), strict Pydantic/Zod input validation (lat/lon bounds, length caps, enums), XSS-safe React rendering (zero `dangerouslySetInnerHTML`), per-IP sliding-window rate limiting, restricted CORS, security headers (`CSP`, `X-Content-Type-Options`, `Referrer-Policy`), zero PII logging, and privacy-by-design (`localStorage`-only profile + **Delete My Data** button).
-- **Accessibility (WCAG 2.2 AA):** Semantic landmarks, skip-to-content link, ARIA live announcements, visible focus rings, color-blind-safe status indicators (always paired with icon + text), keyboard-navigable forecast chart + full **Data Table** screen-reader alternative, Light/Dark mode, Simple Language mode, Low-Bandwidth mode, and `prefers-reduced-motion` compliance.
-- **Efficiency:** Parallel async API calls, 10-minute in-memory TTL cache + in-flight request deduplication, custom zero-dependency SVG charts, and a lean multi-stage Python Docker image.
+- **Security:** Environment-only secrets (`.env.example`), strict Pydantic/Zod input validation (lat/lon bounds, length caps, enums), XSS-safe React rendering (zero `dangerouslySetInnerHTML`), bounded per-IP rate limiting with `Retry-After`, exact-origin CORS, security headers (`CSP`, `HSTS`, `X-Frame-Options`, `COOP`, `X-Content-Type-Options`, `Referrer-Policy`), sanitised prompt inputs, generic client-facing errors (no stack traces), zero PII logging (see [`SECURITY.md`](SECURITY.md)), and privacy-by-design (`localStorage`-only profile + **Delete My Data** button).
+- **Accessibility (WCAG 2.2 AA):** Semantic landmarks, skip-to-content link, ARIA live announcements, visible focus rings, color-blind-safe status indicators (always paired with icon + text), focus-trapped, Escape-dismissible modal dialogs with focus restoration, keyboard-navigable forecast chart + full **Data Table** screen-reader alternative, Light/Dark mode, Simple Language mode, Low-Bandwidth mode, and `prefers-reduced-motion` compliance.
+- **Efficiency:** Parallel async API calls, 10-minute in-memory TTL cache + in-flight request deduplication, custom zero-dependency SVG charts, a lazily-loaded three.js 3D view (main bundle ~97 kB gzipped), immutable asset caching, and a lean multi-stage Python Docker image.
 
 ---
 

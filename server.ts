@@ -109,25 +109,51 @@ const CompareRequestSchema = z.object({
   locations: z.array(LocationSchema).min(1).max(3),
 });
 
-// Sliding-window in-memory rate limiter per IP (privacy-safe: hashed/ephemeral in memory, never logged)
+// Fixed-window in-memory rate limiter per IP (privacy-safe: ephemeral in memory, never logged).
+// Expired buckets are swept periodically and the map is size-capped so it cannot grow without bound.
+const RATE_WINDOW_MS = 60_000;
+const MAX_RATE_BUCKETS = 10_000;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 const MAX_REQUESTS_PER_MIN = Number((process.env.RATE_LIMIT || '90').split('/')[0]) || 90;
+let lastSweep = 0;
 
-function rateLimiter(req: Request, res: Response, next: NextFunction): void {
+function sweepRateBuckets(now: number): void {
+  if (now - lastSweep < RATE_WINDOW_MS && rateBuckets.size < MAX_RATE_BUCKETS) return;
+  lastSweep = now;
+  for (const [key, bucket] of rateBuckets) {
+    if (now > bucket.resetAt) rateBuckets.delete(key);
+  }
+  if (rateBuckets.size >= MAX_RATE_BUCKETS) rateBuckets.clear();
+}
+
+export function rateLimiter(req: Request, res: Response, next: NextFunction): void {
   const key = req.ip || 'local';
   const now = Date.now();
+  sweepRateBuckets(now);
   const bucket = rateBuckets.get(key);
   if (!bucket || now > bucket.resetAt) {
-    rateBuckets.set(key, { count: 1, resetAt: now + 60_000 });
+    rateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
     next();
     return;
   }
   bucket.count += 1;
   if (bucket.count > MAX_REQUESTS_PER_MIN) {
+    res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
     res.status(429).json({ error: 'Rate limit exceeded. Please wait a minute and try again.' });
     return;
   }
   next();
+}
+
+/** Exact-hostname origin check (substring matching would let "evil-localhost.com" through). */
+export function isAllowedOrigin(origin: string, allowedOrigins: readonly string[]): boolean {
+  if (allowedOrigins.includes(origin)) return true;
+  try {
+    const { hostname } = new URL(origin);
+    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname.endsWith('.run.app');
+  } catch {
+    return false;
+  }
 }
 
 export function createApp() {
@@ -145,9 +171,11 @@ export function createApp() {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
       res.setHeader(
         'Content-Security-Policy',
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self';",
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';",
       );
     }
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
 
     // Strict CORS restricted to allowed origins or same-origin
     const origin = req.headers.origin;
@@ -158,7 +186,7 @@ export function createApp() {
     const appUrl = process.env.APP_URL?.trim();
     if (appUrl) allowedOrigins.push(appUrl);
 
-    if (origin && (allowedOrigins.includes(origin) || origin.includes('localhost') || origin.endsWith('.run.app'))) {
+    if (origin && isAllowedOrigin(origin, allowedOrigins)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -290,9 +318,8 @@ export function createApp() {
       );
       logInfo('plan_generated', { mode: plan.mode, cached: plan.cached });
       res.json(plan);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Unable to generate AI daily plan.';
-      res.status(502).json({ error: `AI plan service error: ${message}` });
+    } catch {
+      res.status(502).json({ error: 'The AI plan service is temporarily unavailable. Please try again.' });
     }
   });
 
@@ -331,11 +358,35 @@ export function createApp() {
       res.write(`data: ${JSON.stringify({ type: 'done', model: meta.model })}\n\n`);
       res.end();
       logInfo('gemini_chat_completed', { model: meta.model, rolePreset: parsed.data.rolePreset });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Gemini chatbot error';
-      res.write(`data: ${JSON.stringify({ type: 'error', error: message })}\n\n`);
+    } catch {
+      res.write(
+        `data: ${JSON.stringify({ type: 'error', error: 'The assistant is temporarily unavailable. Please try again.' })}\n\n`,
+      );
       res.end();
     }
+  });
+
+  // Unknown API routes get a JSON 404 instead of falling through to the SPA shell.
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  // Centralised error handler: malformed or oversized JSON bodies never leak stack traces or internals.
+  app.use((err: Error & { status?: number; type?: string }, _req: Request, res: Response, next: NextFunction) => {
+    if (res.headersSent) {
+      next(err);
+      return;
+    }
+    if (err.type === 'entity.too.large') {
+      res.status(413).json({ error: 'Request body is too large.' });
+      return;
+    }
+    if (err.type === 'entity.parse.failed') {
+      res.status(400).json({ error: 'Malformed JSON request body.' });
+      return;
+    }
+    logInfo('unhandled_error', { status: err.status ?? 500 });
+    res.status(err.status && err.status >= 400 && err.status < 600 ? err.status : 500).json({ error: 'Internal server error.' });
   });
 
   return app;

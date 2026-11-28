@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: breatheclear-air-quality-assistant
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: LLM_PROVIDER
+        value: demo
+      - key: LLM_API_KEY
+        sync: false
+      - key: OPENAQ_API_KEY
+        sync: false
+      - key: WAQI_TOKEN
+        sync: false
+      - key: FIRMS_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        value: "https://breatheclear-air-quality-assistant.onrender.com"
+      - key: RATE_LIMIT
+        value: "60/minute"

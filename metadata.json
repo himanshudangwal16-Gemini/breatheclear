@@ -1,0 +1,6 @@
+{
+  "name": "BreatheClear — Urban Air Quality Assistant",
+  "description": "Location- and household-tailored urban air quality assistant with global live AQI & weather dispersion data, deterministic health risk guidance, indoor air checklists, quantified low-emission impact estimates, and a grounded multilingual GenAI advisor.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

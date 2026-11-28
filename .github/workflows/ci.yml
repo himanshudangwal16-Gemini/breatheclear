@@ -1,0 +1,46 @@
+name: CI — Lint, Test & Docker Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  backend-lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+      - name: Lint Python with Ruff
+        run: ruff check app tests scripts
+      - name: Run pytest with coverage
+        run: pytest --cov=app --cov-report=term-missing -v
+
+  frontend-typecheck-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install frontend dependencies
+        run: npm ci || npm install
+      - name: TypeScript typecheck
+        run: npm run lint
+      - name: Build production bundle
+        run: npm run build
+
+  docker-build-check:
+    needs: [backend-lint-and-test, frontend-typecheck-and-build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image and verify size
+        run: |
+          docker build -t breatheclear:ci .
+          docker images breatheclear:ci --format "Image size: {{.Size}}"

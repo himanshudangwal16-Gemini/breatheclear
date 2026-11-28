@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -188,7 +188,7 @@ class AirQualityProviderService:
                 "current": {"usAqi": None, "euAqi": None, "indiaNaqi": None, "dominantPollutant": "Unavailable", "dustUgM3": None, "uvIndex": None, "pollutants": [], "scales": build_all_scales(None, None, None)},
                 "weather": {"temperatureC": None, "humidityPct": None, "windSpeedKmh": None, "windDirectionDeg": None, "boundaryLayerHeightM": None, "precipitationMm": None, "visibilityM": None, "inversionRisk": "unknown", "dispersionSummary": "Live weather and air-quality providers could not be reached. No numbers were invented."},
                 "hourly": [],
-                "provenance": {"sources": ["Offline precautionary fallback"], "fetchedAtIso": datetime.now(timezone.utc).isoformat(), "dataAgeMinutes": 0, "confidence": "low", "isCached": False, "isFallback": True, "fallbackNotice": "Live APIs unreachable; showing precautionary guidance only."},
+                "provenance": {"sources": ["Offline precautionary fallback"], "fetchedAtIso": datetime.now(UTC).isoformat(), "dataAgeMinutes": 0, "confidence": "low", "isCached": False, "isFallback": True, "fallbackNotice": "Live APIs unreachable; showing precautionary guidance only."},
             }
 
         weather = None if isinstance(weather_res, Exception) else weather_res
@@ -285,7 +285,7 @@ class AirQualityProviderService:
             "hourly": hourly,
             "provenance": {
                 "sources": ["Open-Meteo Air Quality (CAMS/Global)"] + (["Open-Meteo Weather & Dispersion"] if weather else []),
-                "fetchedAtIso": datetime.now(timezone.utc).isoformat(),
+                "fetchedAtIso": datetime.now(UTC).isoformat(),
                 "dataAgeMinutes": 0,
                 "confidence": "high" if weather else "medium",
                 "isCached": False,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+
 from app.models.schemas import UserProfile
 
 COMMUTE_FACTORS: dict[str, dict[str, Any]] = {

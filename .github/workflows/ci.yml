@@ -1,5 +1,9 @@
 name: CI — Lint, Test & Docker Build
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
@@ -9,6 +13,8 @@ on:
 jobs:
   backend-lint-and-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -19,10 +25,12 @@ jobs:
       - name: Lint Python with Ruff
         run: ruff check app tests scripts
       - name: Run pytest with coverage
-        run: pytest --cov=app --cov-report=term-missing -v
+        run: pytest --cov=app --cov-report=term-missing --cov-fail-under=95 -v
 
   frontend-typecheck-and-build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +40,8 @@ jobs:
         run: npm ci || npm install
       - name: TypeScript typecheck
         run: npm run lint
+      - name: Run Node API & security tests
+        run: npm test
       - name: Build production bundle
         run: npm run build
 
